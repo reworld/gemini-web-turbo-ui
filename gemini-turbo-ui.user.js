@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Gemini Turbo UI
 // @namespace    https://github.com/reworld
-// @version      2.0.0
+// @version      2.1.0
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=gemini.google.com
-// @description  Low-overhead performance & UX polish for Gemini: clears aurora/backdrop blur, eliminates leaked layout transitions, optional content-visibility, FOUC-free widescreen, and event-driven High thinking level.
+// @description  Low-overhead performance & UX polish for Gemini: clears aurora/backdrop blur, eliminates leaked layout transitions, FOUC-free widescreen, and concurrent High thinking level.
 // @author       Reo
 // @license      MIT
 // @homepageURL  https://github.com/reworld/gemini-turbo-ui
@@ -20,17 +20,23 @@
     'use strict';
 
     const STYLE_ELEMENT_ID = 'gemini-turbo-polish-css';
-    const HIDE_OVERLAY_STYLE_ID = 'gemini-turbo-hide-mode-menu';
+    const HIDE_OVERLAY_ATTR = 'data-gtu-hiding-menu';
     const PREFS_STORAGE_KEY = 'gemini-turbo-polish:prefs:v2';
 
+    const HIDE_OVERLAY_CSS = `
+        html[${HIDE_OVERLAY_ATTR}] bard-mode-switcher .cdk-overlay-popover,
+        html[${HIDE_OVERLAY_ATTR}] bard-mode-switcher .cdk-overlay-pane,
+        html[${HIDE_OVERLAY_ATTR}] .cdk-overlay-pane:has(gem-menu-item) {
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+    `;
+
     const FEATURE_DEFS = [
-        { id: 'highThinking', label: '默认最高思考等级',     defaultValue: true,  isStyle: false },
-        { id: 'aurora',       label: '去极光与混合图层',     defaultValue: true,  isStyle: true  },
-        { id: 'motion',       label: '精简界面过渡动画',     defaultValue: true,  isStyle: true  },
-        { id: 'backdrop',     label: '去 backdrop-filter',     defaultValue: true,  isStyle: true  },
-        { id: 'cvv',          label: '长会话视口外渲染兜底', defaultValue: false, isStyle: true  },
-        { id: 'wide',         label: '宽屏显示',             defaultValue: true,  isStyle: true  },
-        { id: 'squircle',     label: '输入框超椭圆圆角',     defaultValue: false, isStyle: true  },
+        { id: 'highThinking', label: '默认最高思考等级',   defaultValue: true, isStyle: false },
+        { id: 'aurora',       label: '去极光与毛玻璃特效', defaultValue: true, isStyle: true  },
+        { id: 'motion',       label: '精简界面过渡动画',   defaultValue: true, isStyle: true  },
+        { id: 'wide',         label: '宽屏显示',           defaultValue: true, isStyle: true  },
     ];
 
     const CSS_MODULES = {
@@ -40,9 +46,7 @@
             .nl-fg-layer,
             .nl-blob,
             .gradient-strip,
-            .lm-glow,
-            .aurora-bg,
-            .aurora-gradient {
+            .lm-glow {
                 display: none !important;
                 animation: none !important;
                 filter: none !important;
@@ -52,6 +56,39 @@
             .input-gradient.input-gradient-overlay::after {
                 filter: none !important;
                 -webkit-filter: none !important;
+            }
+            .glass-theme,
+            .glass-menu .mat-mdc-menu-panel,
+            .glass-menu .submenu-container > gem-menu,
+            .glass-menu.cdk-overlay-pane > :not(.submenu-scrim),
+            .cdk-overlay-backdrop,
+            .cdk-overlay-pane,
+            .cdk-overlay-popover,
+            .mat-drawer-backdrop,
+            .mat-mdc-menu-panel,
+            .mat-mdc-dialog-surface,
+            .mdc-dialog__surface,
+            .image-expansion-dialog-backdrop,
+            .shopping-sheet-modal-backdrop,
+            .video-trimmer-dialog-backdrop,
+            .gem-tooltip.lightbox-glass-tooltip .mat-mdc-tooltip-surface,
+            .gem-button-type-translucent,
+            .gem-button-type-translucent a,
+            .gem-button-type-translucent button,
+            .overlay-container.isDraggedOver,
+            fulfillment .top-gradient,
+            fulfillment .bottom-gradient,
+            bard-sidenav,
+            top-bar-actions,
+            input-container,
+            .input-gradient.input-gradient-overlay {
+                backdrop-filter: none !important;
+                -webkit-backdrop-filter: none !important;
+            }
+            .glass-theme,
+            .glass-menu .mat-mdc-menu-panel,
+            .glass-menu .submenu-container > gem-menu {
+                background-color: var(--gem-sys-color--surface-container, #1e1f20) !important;
             }
         `,
 
@@ -74,7 +111,6 @@
             .cdk-overlay-pane,
             .cdk-overlay-backdrop,
             .cdk-overlay-popover,
-            .blur-bg,
             .glass-theme,
             .mat-mdc-menu-panel,
             .mat-mdc-dialog-surface,
@@ -83,7 +119,6 @@
             gem-menu-item,
             .gemini-sidenav-text,
             .mat-ripple-element,
-            .conversation-container,
             chat-window,
             input-container,
             input-area-v2,
@@ -103,52 +138,6 @@
             }
         `,
 
-        backdrop: `
-            .blur-bg,
-            .glass-theme,
-            .glass-menu .mat-mdc-menu-panel,
-            .glass-menu .submenu-container > gem-menu,
-            .glass-menu.cdk-overlay-pane > :not(.submenu-scrim),
-            .cdk-overlay-backdrop,
-            .cdk-overlay-pane,
-            .cdk-overlay-popover,
-            .mat-drawer-backdrop,
-            .mat-mdc-menu-panel,
-            .mat-mdc-dialog-surface,
-            .mdc-dialog__surface,
-            .image-expansion-dialog-backdrop,
-            .shopping-sheet-modal-backdrop,
-            .video-trimmer-dialog-backdrop,
-            .gem-button-type-translucent,
-            .gem-button-type-translucent a,
-            .gem-button-type-translucent button,
-            .gem-row-type-translucid,
-            .overlay-container.isDraggedOver,
-            bard-sidenav,
-            top-bar-actions,
-            input-container,
-            .input-gradient.input-gradient-overlay {
-                backdrop-filter: none !important;
-                -webkit-backdrop-filter: none !important;
-            }
-            .blur-bg {
-                background: var(--gem-sys-color--surface, var(--bard-sidenav-background, #1b1c1d)) !important;
-            }
-            .glass-theme,
-            .glass-menu .mat-mdc-menu-panel,
-            .glass-menu .submenu-container > gem-menu {
-                background-color: var(--gem-sys-color--surface-container, #1e1f20) !important;
-            }
-        `,
-
-        cvv: `
-            .conversation-container:not(:last-of-type):not(.turn-content-visibility),
-            .conversation-turn:not(:last-child) {
-                content-visibility: auto;
-                contain-intrinsic-size: auto 500px;
-            }
-        `,
-
         wide: `
             :root {
                 --gemini-wide-message-max-width: 1120px;
@@ -162,14 +151,6 @@
                 max-width: 100% !important;
                 width: 100% !important;
                 box-sizing: border-box !important;
-            }
-        `,
-
-        squircle: `
-            @supports (corner-shape: squircle) {
-                input-area-v2 {
-                    corner-shape: squircle;
-                }
             }
         `,
     };
@@ -217,6 +198,9 @@
                 chunks.push(CSS_MODULES[def.id]);
             }
         }
+        if (prefs.highThinking) {
+            chunks.push(HIDE_OVERLAY_CSS);
+        }
         return chunks.join('\n');
     }
 
@@ -251,10 +235,16 @@
         return !!(el && el.isConnected && el.getClientRects().length > 0);
     }
 
-    function waitForDomCondition(predicate, root = document.body, timeoutMs = 600) {
+    function waitForDomCondition(
+        predicate,
+        roots = document.body,
+        timeoutMs = 600,
+        observerOptions = { childList: true, subtree: true }
+    ) {
         const initial = predicate();
         if (initial !== null && initial !== undefined) return Promise.resolve(initial);
-        if (!root) return Promise.resolve(null);
+        const targetRoots = (Array.isArray(roots) ? roots : [roots]).filter(el => el && el.isConnected);
+        if (!targetRoots.length) return Promise.resolve(null);
 
         return new Promise((resolve) => {
             let settled = false;
@@ -269,7 +259,9 @@
                 const hit = predicate();
                 if (hit !== null && hit !== undefined) done(hit);
             });
-            observer.observe(root, { childList: true, subtree: true, attributes: true });
+            for (const target of targetRoots) {
+                observer.observe(target, observerOptions);
+            }
             const timer = setTimeout(() => done(predicate() ?? null), timeoutMs);
         });
     }
@@ -289,8 +281,10 @@
             this.busy = false;
             this.manualOverride = false;
             this.unsupportedLabel = null;
+            this.verifiedHighKey = null;
             this.lastSubmenuId = null;
             this.lastHref = location.href;
+            this.lastChatLinkClickAt = 0;
             this.pendingTimer = null;
         }
 
@@ -305,6 +299,7 @@
         resetOverride() {
             this.manualOverride = false;
             this.unsupportedLabel = null;
+            this.verifiedHighKey = null;
         }
 
         isAlreadyHigh(btn) {
@@ -364,7 +359,14 @@
             if (!btn || btn.disabled || btn.getAttribute('aria-disabled') === 'true') return;
 
             const label = (btn.textContent || '').trim().replace(/\s+/g, ' ');
-            if (!label || this.isAlreadyHigh(btn) || AUTO_MODE_RE.test(label) || label === this.unsupportedLabel) {
+            const stateKey = `${this.extractPath(location.href)}::${label}`;
+            if (
+                !label ||
+                this.isAlreadyHigh(btn) ||
+                AUTO_MODE_RE.test(label) ||
+                label === this.unsupportedLabel ||
+                this.verifiedHighKey === stateKey
+            ) {
                 return;
             }
             if (this.isMenuOpen()) return;
@@ -373,29 +375,30 @@
             const activeBefore = document.activeElement;
             const restoreFocus = !!(activeBefore && activeBefore.closest && activeBefore.closest('input-area-v2'));
 
-            const maskStyle = document.createElement('style');
-            maskStyle.id = HIDE_OVERLAY_STYLE_ID;
-            maskStyle.textContent = `
-                bard-mode-switcher .cdk-overlay-popover,
-                bard-mode-switcher .cdk-overlay-pane,
-                .cdk-overlay-pane:has(gem-menu-item) {
-                    opacity: 0 !important;
-                    pointer-events: none !important;
-                }
-            `;
-            (document.head || document.documentElement).appendChild(maskStyle);
+            if (!sharedStyleEl || !sharedStyleEl.isConnected) {
+                renderStyles();
+            }
+            document.documentElement.setAttribute(HIDE_OVERLAY_ATTR, '');
+
+            const getMenuRoots = () => {
+                const roots = [
+                    document.querySelector('.cdk-overlay-container'),
+                    document.querySelector('bard-mode-switcher'),
+                ].filter(Boolean);
+                return roots.length ? roots : [document.body];
+            };
 
             try {
                 const openedAt = performance.now();
                 btn.click();
 
-                // 事件驱动等待菜单项出现；若菜单已展开超过 120ms 仍无 thinking_level，提前判定不支持
+                // 仅观察浮层容器与模式切换器子节点，避免全量监听 document.body 属性变动
                 const tlItem = await waitForDomCondition(() => {
                     const item = document.querySelector('gem-menu-item[value="thinking_level"]');
                     if (item) return item;
                     if (this.isMenuOpen() && performance.now() - openedAt > 120) return false;
                     return null;
-                }, document.body, 350);
+                }, getMenuRoots(), 350, { childList: true, subtree: true });
 
                 if (!tlItem || tlItem === false || tlItem.getAttribute('aria-disabled') === 'true') {
                     this.unsupportedLabel = label;
@@ -421,19 +424,28 @@
                         if (id) this.lastSubmenuId = id;
                         subMenu = id ? document.getElementById(id) : null;
                         return this.findHighOption(subMenu);
-                    }, document.body, 500);
+                    }, [...getMenuRoots(), tlItem], 500, {
+                        childList: true,
+                        subtree: true,
+                        attributes: true,
+                        attributeFilter: ['aria-controls', 'aria-expanded', 'aria-disabled'],
+                    });
                 }
 
-                if (highOpt && highOpt.getAttribute('aria-checked') !== 'true') {
-                    highOpt.click();
+                if (highOpt) {
+                    if (highOpt.getAttribute('aria-checked') !== 'true') {
+                        highOpt.click();
+                        // Angular/CDK radio 提交需要至少一个渲染帧/20ms 窗口，仅在发生点击切换时等待
+                        await nextTick(20);
+                    }
+                    this.verifiedHighKey = stateKey;
                 }
 
-                await nextTick(20);
                 this.closeMenu(btn);
             } catch {
                 this.closeMenu(btn);
             } finally {
-                maskStyle.remove();
+                document.documentElement.removeAttribute(HIDE_OVERLAY_ATTR);
                 if (restoreFocus && activeBefore && activeBefore.isConnected) {
                     activeBefore.focus({ preventScroll: true });
                 }
@@ -447,9 +459,16 @@
             const nextPath = this.extractPath(location.href);
             this.lastHref = location.href;
 
-            // 首页发起首条对话跳转到 /app/<id> 时保留用户在首页刚做的思考等级选择
-            const isFirstPromptFromHome = HOME_PATH_RE.test(prevPath) && CHAT_PATH_RE.test(nextPath);
-            if (!isFirstPromptFromHome) {
+            // 仅当用户在首页手动调整过思考等级且通过发送首条消息进入 /app/<id> 时保留选择；
+            // 从侧栏点击打开历史会话，或未手动覆盖时，均重置状态并按新会话重新校验
+            const isSidebarChatClick = (performance.now() - this.lastChatLinkClickAt) < 2000;
+            const preserveHomeOverride =
+                this.manualOverride &&
+                !isSidebarChatClick &&
+                HOME_PATH_RE.test(prevPath) &&
+                CHAT_PATH_RE.test(nextPath);
+
+            if (!preserveHomeOverride) {
                 this.resetOverride();
                 this.schedule(delayMs);
             }
@@ -467,20 +486,21 @@
             const tryHydrate = () => {
                 const btn = document.querySelector(MODE_BUTTON_SELECTOR);
                 if (btn && (btn.textContent || '').trim()) {
-                    this.schedule(100);
+                    this.schedule(0);
                     return true;
                 }
                 return false;
             };
 
-            if (!tryHydrate() && document.body) {
-                // 使用 120ms 节流并在出现 switcher 后缩小观察范围，避免水合期每次 DOM 变动全树扫 querySelector
-                let throttleId = null;
-                let observedTarget = document.body;
+            const observeRoot = document.body || document.documentElement || document;
+            if (!tryHydrate() && observeRoot) {
+                // 使用 rAF 合并水合检查（替代 120ms 固定节流），随 DOM 就绪逐步将观察范围收窄到 switcher
+                let rafId = 0;
+                let observedTarget = observeRoot;
                 const hydrateMo = new MutationObserver(() => {
-                    if (throttleId) return;
-                    throttleId = setTimeout(() => {
-                        throttleId = null;
+                    if (rafId) return;
+                    rafId = requestAnimationFrame(() => {
+                        rafId = 0;
                         if (tryHydrate()) {
                             hydrateMo.disconnect();
                             return;
@@ -490,24 +510,38 @@
                             observedTarget = switcher;
                             hydrateMo.disconnect();
                             hydrateMo.observe(switcher, { childList: true, subtree: true, characterData: true });
+                        } else if (!switcher && document.body && observedTarget !== document.body) {
+                            observedTarget = document.body;
+                            hydrateMo.disconnect();
+                            hydrateMo.observe(document.body, { childList: true, subtree: true });
+                        } else if (!switcher && !document.body && document.documentElement && observedTarget === document) {
+                            observedTarget = document.documentElement;
+                            hydrateMo.disconnect();
+                            hydrateMo.observe(document.documentElement, { childList: true, subtree: true });
                         }
-                    }, 120);
+                    });
                 });
-                hydrateMo.observe(document.body, { childList: true, subtree: true });
+                hydrateMo.observe(observeRoot, { childList: true, subtree: true });
                 setTimeout(() => {
-                    if (throttleId) clearTimeout(throttleId);
+                    if (rafId) cancelAnimationFrame(rafId);
                     hydrateMo.disconnect();
                 }, 30000);
             }
 
+            const hasNavigationApi = !!(window.navigation && typeof window.navigation.addEventListener === 'function');
+
             document.addEventListener('click', (e) => {
                 if (!e.isTrusted || !(e.target instanceof Element)) return;
+
+                if (e.target.closest('a[href*="/app/"]')) {
+                    this.lastChatLinkClickAt = performance.now();
+                }
 
                 const menuItem = e.target.closest('gem-menu-item');
                 if (menuItem) {
                     if (menuItem.hasAttribute('data-mode-id')) {
                         this.resetOverride();
-                        this.schedule(180);
+                        this.schedule(80);
                         return;
                     }
                     if (menuItem.getAttribute('role') === 'menuitemradio') {
@@ -517,18 +551,21 @@
                             THINKING_ITEM_TEXT_RE.test(text);
                         if (inThinkingMenu) {
                             this.manualOverride = !HIGH_OPTION_TEXT_RE.test(text);
+                            this.verifiedHighKey = this.manualOverride ? null : this.verifiedHighKey;
                             return;
                         }
                     }
                 }
 
-                setTimeout(() => this.handleUrlChange(150), 250);
+                if (!hasNavigationApi) {
+                    setTimeout(() => this.handleUrlChange(80), 200);
+                }
             }, true);
 
-            if (window.navigation && typeof window.navigation.addEventListener === 'function') {
-                window.navigation.addEventListener('navigatesuccess', () => this.handleUrlChange(150));
+            if (hasNavigationApi) {
+                window.navigation.addEventListener('navigatesuccess', () => this.handleUrlChange(60));
             }
-            window.addEventListener('popstate', () => this.handleUrlChange(200));
+            window.addEventListener('popstate', () => this.handleUrlChange(100));
         }
     }
 
@@ -565,7 +602,10 @@
 
     // ==================== Bootstrap ====================
     function bootstrap() {
+        // 样式注入、扩展菜单注册与控制器挂载在 document-start 并发启动，不再阻塞等待 DOMContentLoaded
         renderStyles();
+        refreshMenuCommands();
+        controller.mount();
 
         let headObserver = null;
         if (!document.head) {
@@ -579,7 +619,7 @@
             headObserver.observe(document, { childList: true, subtree: true });
         }
 
-        const onDomReady = () => {
+        const ensureStyleAfterDomReady = () => {
             if (headObserver) {
                 headObserver.disconnect();
                 headObserver = null;
@@ -587,14 +627,12 @@
             if (!sharedStyleEl || !sharedStyleEl.isConnected) {
                 renderStyles();
             }
-            refreshMenuCommands();
-            controller.mount();
         };
 
         if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', onDomReady, { once: true });
+            document.addEventListener('DOMContentLoaded', ensureStyleAfterDomReady, { once: true });
         } else {
-            onDomReady();
+            ensureStyleAfterDomReady();
         }
     }
 

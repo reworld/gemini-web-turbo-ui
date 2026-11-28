@@ -17,16 +17,15 @@
 
 1. **零通用通配符开销（无 `*` / `*:not(...)` 污染）**
    * 精确针对 Gemini 的极光背景层（`.nl-canvas`、`.nl-bg-layer`、`.nl-fg-layer`、`.nl-blob`、`.gradient-strip`、`.lm-glow`）、毛玻璃模糊（`backdrop-filter`）与交互容器注入样式，避免 `*:not(...)` 与全局 `0.01ms` 导致大量无关节点触发 CSS 过渡和 `Recalculate Style` 退化。
-   * 保留 `.input-gradient.input-gradient-overlay` 容器本身，仅移除其高开销 `filter`，避免输入框遮罩丢失。
+   * 保留 `.input-gradient.input-gradient-overlay` 容器本身，仅移除其高开销 `filter` 与 `backdrop-filter`，避免输入框遮罩丢失。
 2. **补齐残余布局过渡与无限动画保护**
    * 统一以 `0.01ms` + `animation-iteration-count: 1` 定点处理界面壳层、弹窗及 `.input-buttons-wrapper-bottom`（`gap` 过渡）、`.mic-button-container`、`bard-mode-switcher .dropdown-icon` 等组件，避免无限循环空转，同时不干扰 `mat-progress-bar` 等加载进度条。
-3. **无闪烁默认最高思考等级（High）**
-   * 水合观测采用 `120ms` 节流并在找到 `bard-mode-switcher` 后缩窄观察范围，减少长页面加载期回调次数。
-   * 通过 `MutationObserver` 事件驱动等待菜单节点并支持直接点击预渲染子菜单项；临时隐藏模式菜单浮层实现无闪烁切换并恢复输入框焦点。
-   * 区分模型切换与手动调整思考等级：若你在首页或对话中手动改为“低 / 中等”，将尊重你的选择不再强行覆盖（兼容 `/app` 及多账号 `/u/<n>/app` 路径）。
-4. **首屏无跳动宽屏 & 可选长会话渲染兜底**
+3. **并发初始化 & 无闪烁默认最高思考等级（High）**
+   * `document-start` 阶段并发启动样式注入、扩展菜单注册与路由/水合控制器；水合观测使用 `requestAnimationFrame` 合并回调并逐步将观察范围收窄到 `bard-mode-switcher`。
+   * 仅观察 `.cdk-overlay-container` 与 `bard-mode-switcher` 等待菜单节点并支持直接点击预渲染子菜单项；通过 `html[data-gtu-hiding-menu]` 属性零插拔隐藏浮层并恢复输入框焦点。
+   * 区分首页发首条消息与从侧栏点开历史会话：在首页手动改为“低 / 中等”并发起新对话时保留你的选择；点开历史会话则重新校验。
+4. **首屏无跳动宽屏**
    * `document-start` 阶段通过单 `<style>` 节点合并注入，宽屏默认放宽至 `1120px` 并豁免 Canvas 分栏（`.side-by-side`）与 Generative UI（`.generative-ui`）。
-   * 提供 `content-visibility: auto` 开关作为长对话兜底选项。
 
 ### 扩展菜单开关
 
@@ -35,12 +34,9 @@
 | 菜单项 | 默认状态 | 说明 |
 | --- | --- | --- |
 | 默认最高思考等级 | 开 | 自动为支持思考等级的模型选择 `高 / High`（跳过 `自動 / Auto`） |
-| 去极光与混合图层 | 开 | 隐藏极光画布与高模糊光晕图层，清除输入框容器模糊滤镜 |
+| 去极光与毛玻璃特效 | 开 | 隐藏极光画布与高模糊光晕图层，清除输入框模糊滤镜与弹窗/菜单/拖拽层的 `backdrop-filter` |
 | 精简界面过渡动画 | 开 | 定点缩短常见切换/弹窗/输入框过渡动画并关闭平滑滚动 |
-| 去 backdrop-filter | 开 | 定点移除侧边栏、菜单、弹窗与半透明按钮的背景高斯模糊 |
-| 长会话视口外渲染兜底 | 关 | 在未命中原生 `.turn-content-visibility` 时补充 `content-visibility: auto`（开启后 `Ctrl+F` 可能无法检索尚未滚动到的历史消息） |
 | 宽屏显示 | 开 | 放宽对话内容最大宽度至 `1120px`（豁免分栏与 Generative UI） |
-| 输入框超椭圆圆角 | 关 | 在支持的 Chromium 内核中为 `input-area-v2` 启用 `corner-shape: squircle` |
 
 ### 致谢与协议
 
@@ -62,14 +58,14 @@ A lightweight, low-overhead performance and UX userscript for Google Gemini (`ht
 
 1. **Zero Universal Selector Overhead (No `*` or `*:not(...)` Penalty)**
    * Targets Gemini's aurora layers (`.nl-canvas`, `.nl-bg-layer`, `.nl-fg-layer`, `.nl-blob`, `.gradient-strip`, `.lm-glow`), `backdrop-filter` overlays, and UI containers specifically—avoiding global `*` rules and unintended `transitionstart` floods on thousands of DOM nodes.
-   * Preserves `.input-gradient.input-gradient-overlay` while stripping only its expensive `filter`.
+   * Preserves `.input-gradient.input-gradient-overlay` while stripping only its expensive `filter` and `backdrop-filter`.
 2. **Targeted Transition Cleanup & Infinite Loop Guard**
    * Applies `0.01ms` + `animation-iteration-count: 1` exclusively to UI shells, overlays, and leaked transitions (`.input-buttons-wrapper-bottom`, `.mic-button-container`, `bard-mode-switcher .dropdown-icon`, `[data-test-id="bard-mode-menu-button"]`), leaving progress loaders (`mat-progress-bar`, `mat-spinner`) untouched.
-3. **Zero-Flicker Default High Thinking Level**
-   * Throttles initial hydration observation (`120ms`) and narrows the `MutationObserver` target once `bard-mode-switcher` mounts.
-   * Uses an event-driven `MutationObserver` helper and clicks pre-mounted submenu radio items directly when available, masking only the mode switcher overlay and restoring `input-area-v2` focus.
-   * Respects manual user overrides (`Low` / `Medium`) across first-prompt navigation from home (`/app` and multi-account `/u/<n>/app` routes).
-4. **FOUC-Free Widescreen & Optional `content-visibility` Fallback**
+3. **Concurrent Startup & Zero-Flicker Default High Thinking Level**
+   * Runs style injection, menu registration, and controller mounting concurrently at `document-start`, coalescing hydration checks via `requestAnimationFrame` and narrowing observation onto `bard-mode-switcher`.
+   * Observes only `.cdk-overlay-container` and `bard-mode-switcher`, clicks pre-mounted submenu radio items directly when available, masks overlays via `html[data-gtu-hiding-menu]`, and restores `input-area-v2` focus.
+   * Respects manual user overrides (`Low` / `Medium`) across first-prompt navigation from home (`/app` and multi-account `/u/<n>/app` routes) while re-checking when opening existing sidebar conversations.
+4. **FOUC-Free Widescreen**
    * Injects a single consolidated `<style>` element at `document-start` to widen conversations (`1120px`) while exempting Canvas split view (`.side-by-side`) and `.generative-ui`.
 
 ### Menu Toggles
@@ -79,12 +75,9 @@ Toggle any feature anytime from your userscript manager menu (saved under `local
 | Menu Item | Default | Description |
 | --- | --- | --- |
 | 默认最高思考等级 | ON | Automatically selects `High` thinking level on supported models (skips `Auto`) |
-| 去极光与混合图层 | ON | Hides heavy aurora canvases/blobs and strips blur filters on the input overlay |
+| 去极光与毛玻璃特效 | ON | Hides heavy aurora canvases/blobs and strips blur filters and `backdrop-filter` from overlays/menus/input |
 | 精简界面过渡动画 | ON | Minimizes shell/overlay/input transitions and disables smooth scrolling on main scrollers |
-| 去 backdrop-filter | ON | Removes `backdrop-filter` from drawers, glass menus, dialogs, and translucent buttons |
-| 长会话视口外渲染兜底 | OFF | Fallback `content-visibility: auto` for long threads (note: browser `Ctrl+F` may skip unrendered off-screen turns when enabled) |
 | 宽屏显示 | ON | Expands conversation max width to `1120px` (exempts `.side-by-side` & `.generative-ui`) |
-| 输入框超椭圆圆角 | OFF | Enables `corner-shape: squircle` on `input-area-v2` where supported |
 
 ### Acknowledgements & License
 
