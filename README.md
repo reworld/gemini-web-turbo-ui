@@ -1,4 +1,4 @@
-# Gemini Turbo UI
+# Gemini Web Turbo UI
 
 [简体中文](#简体中文) | [English](#english)
 
@@ -11,7 +11,7 @@
 ### 一键安装
 
 * 前提：先在浏览器中安装 [Tampermonkey](https://www.tampermonkey.net/) 或 [Violentmonkey](https://violentmonkey.github.io/)。
-* 点击安装脚本：[gemini-turbo-ui.user.js](https://raw.githubusercontent.com/reworld/gemini-turbo-ui/main/gemini-turbo-ui.user.js)
+* 点击安装脚本：[gemini-web-turbo-ui.user.js](https://raw.githubusercontent.com/reworld/gemini-web-turbo-ui/main/gemini-web-turbo-ui.user.js)
 
 ### 核心特性
 
@@ -52,7 +52,7 @@ A lightweight, low-overhead performance and UX userscript for Google Gemini (`ht
 ### One-Click Install
 
 * Prerequisite: install [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/).
-* Install script: [gemini-turbo-ui.user.js](https://raw.githubusercontent.com/reworld/gemini-turbo-ui/main/gemini-turbo-ui.user.js)
+* Install script: [gemini-web-turbo-ui.user.js](https://raw.githubusercontent.com/reworld/gemini-web-turbo-ui/main/gemini-web-turbo-ui.user.js)
 
 ### Key Features
 
